@@ -25,7 +25,7 @@ window.frame=(t,q=.93)=>{
  let i=0;data.sents.forEach((s,k)=>{if(t>=s.start-.12)i=k});
  const s=data.sents[i],a=i?s.start-.12:0,b=i+1<data.sents.length?data.sents[i+1].start-.12:data.total;
  const u=t-a,p=clamp(u/(b-a));
- const c=story(i,u,p,t,data.sents);
+ const c=story(i,u,p,t,data.sents,data.env?.[Math.floor(t*30)]||0);
  cam.position.set(...c.pos);cam.fov=c.fov||40;cam.updateProjectionMatrix();cam.lookAt(...c.look);
  r.render(scene,cam);g.drawImage(r.domElement,0,0);
  if(c.overlay)c.overlay(g);

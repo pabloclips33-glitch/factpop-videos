@@ -14,7 +14,7 @@ export const at=(o,x,y,z)=>{o.position.set(x,y,z);return o};
 export function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const glowTex=canvasTex(128,128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
 export function glow(color,size,opacity=.8){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,opacity,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(size,size,1);return s}
-function face(kind){return canvasTex(256,220,g=>{
+function face(kind,open=0){return canvasTex(256,220,g=>{
  g.lineCap='round';g.strokeStyle=g.fillStyle='#2a1b17';g.lineWidth=11;
  for(const x of [72,184]){
   if(kind==='sleep'||kind==='blink'){g.beginPath();g.arc(x,82,24,.15*Math.PI,.85*Math.PI);g.stroke();continue}
@@ -24,22 +24,24 @@ function face(kind){return canvasTex(256,220,g=>{
   if(kind==='sad'||kind==='scared'){const s=x<128?1:-1;g.beginPath();g.moveTo(x-28*s,48);g.lineTo(x+24*s,30);g.stroke()}
  }
  g.beginPath();
- if(kind==='happy'){g.moveTo(84,150);g.quadraticCurveTo(128,218,172,150);g.closePath();g.fill();g.fillStyle='#ff7d8a';g.beginPath();g.ellipse(128,173,21,9,0,0,7);g.fill()}
+ if(open){const h=[0,9,18,28][open];g.ellipse(128,166,21+open*4,h,0,0,7);g.fill();if(open>1){g.fillStyle='#ff7d8a';g.beginPath();g.ellipse(128,166+h*.5,13+open*2,h*.34,0,0,7);g.fill()}}
+ else if(kind==='happy'){g.moveTo(84,150);g.quadraticCurveTo(128,218,172,150);g.closePath();g.fill();g.fillStyle='#ff7d8a';g.beginPath();g.ellipse(128,173,21,9,0,0,7);g.fill()}
  else if(kind==='wow'||kind==='scared'){g.ellipse(128,170,20,25,0,0,7);g.fill()}
  else if(kind==='sad'){g.arc(128,196,36,1.2*Math.PI,1.8*Math.PI);g.stroke()}
  else if(kind==='laugh'){g.moveTo(76,146);g.lineTo(180,146);g.quadraticCurveTo(128,235,76,146);g.fill()}
  else {g.arc(128,135,42,.25*Math.PI,.75*Math.PI);g.stroke()}
  g.fillStyle='rgba(255,90,110,.35)';for(const x of [34,222]){g.beginPath();g.ellipse(x,140,24,15,0,0,7);g.fill()}
 })}
-const FACES={};for(const k of ['happy','smile','sad','wow','scared','sleep','blink','laugh'])FACES[k]=face(k);
+const FACES={};for(const k of ['happy','smile','sad','wow','scared','sleep','blink','laugh'])for(let o=0;o<4;o++)FACES[o?k+o:k]=face(k,o);
 export function person({shirt=0x2fbf9f,pants=0x39406b,skin=0xf2b98f,hair=0x5a3522,style=0,emblem=true,seed=1}={}){
  const g=new THREE.Group(),body=new THREE.Group();g.add(body);
- const hips=.85;
- const leg=x=>{const p=new THREE.Group();at(p,x,hips,0);p.add(at(box(.36,.82,.4,pants,.1),0,-.4,0));p.add(at(box(.4,.2,.52,0xf4f1ea,.08),0,-.76,.05));body.add(p);return p};
+ const hips=.85,knees=[],elbows=[];
+ const joint=(parent,y)=>{const j=new THREE.Group();j.position.y=y;parent.add(j);return j};
+ const leg=x=>{const p=new THREE.Group();at(p,x,hips,0);p.add(at(box(.36,.48,.4,pants,.12),0,-.2,0));const k=joint(p,-.41);k.add(at(box(.345,.44,.385,pants,.11),0,-.17,0));k.add(at(box(.4,.2,.52,0xf4f1ea,.08),0,-.35,.05));knees.push(k);body.add(p);return p};
  const legs=[leg(-.22),leg(.22)];
  body.add(at(box(.92,.95,.5,shirt,.16),0,hips+.47,0));
  if(emblem){const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,r=i%2?.075:.17;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}const m=new THREE.Mesh(new THREE.ShapeGeometry(s),mat(0xffe27a));body.add(at(m,0,hips+.52,.256))}
- const arm=x=>{const p=new THREE.Group();at(p,x,hips+.86,0);p.add(at(box(.27,.5,.3,shirt,.11),0,-.18,0));p.add(at(box(.25,.36,.27,skin,.11),0,-.57,0));body.add(p);return p};
+ const arm=x=>{const p=new THREE.Group();at(p,x,hips+.86,0);p.add(at(box(.27,.46,.3,shirt,.12),0,-.16,0));const e=joint(p,-.34);e.add(at(box(.255,.24,.28,shirt,.1),0,-.06,0));e.add(at(box(.245,.3,.265,skin,.12),0,-.26,0));elbows.push(e);body.add(p);return p};
  const arms=[arm(-.6),arm(.6)];
  const head=new THREE.Group();at(head,0,hips+.95,0);body.add(head);
  head.add(at(box(1.0,.9,.86,skin,.3),0,.46,0));
@@ -49,17 +51,20 @@ export function person({shirt=0x2fbf9f,pants=0x39406b,skin=0xf2b98f,hair=0x5a352
  if(style===0){for(let i=0;i<4;i++){const s=box(.3,.26,.3,hair,.11);at(s,-.36+i*.24,1.02+.04*(i%2),.28);s.rotation.z=.25-i*.12;head.add(s)}}
  if(style===1){head.add(at(ball(.27,hair),0,.82,-.66));head.add(at(box(.2,.5,.6,hair,.09),-.49,.6,-.02));head.add(at(box(.2,.5,.6,hair,.09),.49,.6,-.02))}
  if(style===2){head.add(at(box(1.12,.3,1.0,shirt,.14),0,1.02,-.02));head.add(at(box(.76,.09,.45,shirt,.04),0,.92,.6))}
- g.userData={body,legs,arms,head,fm,seed};return g}
-export function pose(p,t,{face='smile',walk=0,wave=0,hold=0,sit=0,jump=0,cheer=0,look=0,nod=0,droop=0}={}){
+ g.userData={body,legs,knees,arms,elbows,head,fm,seed};return g}
+export function pose(p,t,{face='smile',talk=0,walk=0,wave=0,hold=0,sit=0,jump=0,cheer=0,reach=0,gesture=0,look=0,nod=0,droop=0}={}){
  const u=p.userData,br=Math.sin(t*2.4+u.seed)*.012;
  const blink=((t+u.seed*1.37)%3.3)<.11&&!['sleep','laugh'].includes(face);
- u.fm.map=FACES[blink?'blink':face];
- const s=Math.sin(t*9+u.seed)*walk;
- u.legs[0].rotation.set(s*.75-sit*1.5,0,0);u.legs[1].rotation.set(-s*.75-sit*1.5,0,0);
- u.arms[0].rotation.set(-s*.7-hold*1.25-sit*.5,0,-.06-cheer*2.6);
- u.arms[1].rotation.set(s*.7-hold*1.25-sit*.5,0,.06+cheer*2.6+wave*(2.5+Math.sin(t*10)*.3));
- u.body.position.y=Math.abs(Math.cos(t*9+u.seed))*walk*.07+br+jump-sit*.55+(face==='laugh'?Math.abs(Math.sin(t*14+u.seed))*.07:0);
- u.head.rotation.set(nod+droop*.3+Math.sin(t*1.7+u.seed)*.025,look,droop*.12+Math.sin(t*1.3+u.seed*2)*.025)}
+ const open=talk>.5?3:talk>.26?2:talk>.08?1:0;
+ u.fm.map=FACES[open?face+open:blink?'blink':face];
+ const ph=t*9+u.seed,s=Math.sin(ph)*walk,c=Math.cos(ph);
+ u.legs.forEach((l,i)=>{const d=i?-1:1;l.rotation.set(d*s*.6-sit*2.0,0,0);u.knees[i].rotation.x=walk*Math.max(0,-d*c)*1.1+sit*1.7+jump*.8});
+ const idle=Math.sin(t*1.8+u.seed)*.04,g=gesture*(.5+talk*.7);
+ u.arms.forEach((a,i)=>{const d=i?1:-1;a.rotation.set(-d*-s*.6-hold*.7-sit*.45-(i?0:g*.55)-(i?reach*1.35:0),0,d*(.07+idle+cheer*2.5)+(i?wave*2.3:0));
+  u.elbows[i].rotation.set(-.14-walk*.45-hold*.9-sit*.3-(i?0:g*1.0)-cheer*.25,0,i?wave*(.35+Math.sin(t*11)*.45):0)});
+ u.body.position.y=Math.abs(c)*walk*.06+br+jump-sit*.55+(face==='laugh'?Math.abs(Math.sin(t*14+u.seed))*.07:0);
+ u.body.rotation.x=walk*.06+talk*.025;
+ u.head.rotation.set(nod+droop*.3+Math.sin(t*1.7+u.seed)*.025-talk*.09,look,droop*.12+Math.sin(t*1.3+u.seed*2)*.025+talk*Math.sin(t*5)*.04)}
 export function tree(x,z,s=1,leaf=0x4cc06a){const g=new THREE.Group();g.add(at(cyl(.18,.26,1.4,0x8a5a3b),0,.7,0));for(const [a,b,c,r] of [[0,2,0,.95],[-.55,1.65,.1,.6],[.55,1.75,-.1,.65],[0,2.65,0,.6]]){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),mat(leaf,{flatShading:true}));m.castShadow=true;g.add(at(m,a,b,c))}g.scale.setScalar(s);return at(g,x,0,z)}
 export function island(scene,{top=0x6fd06a,side=0xa9724a,r=14}={}){
  const a=cyl(r,r,.6,top);a.castShadow=false;scene.add(at(a,0,-.3,0));scene.add(at(cyl(r*.97,r*.55,5,side),0,-3.1,0));

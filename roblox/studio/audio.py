@@ -56,5 +56,7 @@ for name,lines in json.load(open("stories.json")).items():
     mix*=np.minimum(1,(total-np.arange(n)/OUT)/.8)
     mix*=0.9/np.abs(mix).max()
     sf.write(f"out/{name}.wav",mix,OUT)
-    json.dump(dict(total=total,sents=sents),open(f"out/{name}.json","w"))
+    hop=OUT//30
+    lvl=np.array([np.sqrt(np.mean(voice[i:i+hop]**2)) for i in range(0,n,hop)]); lvl=np.clip(lvl/np.percentile(lvl,95),0,1)
+    json.dump(dict(total=total,sents=sents,env=lvl.round(3).tolist()),open(f"out/{name}.json","w"))
     print(name,round(total,1))
